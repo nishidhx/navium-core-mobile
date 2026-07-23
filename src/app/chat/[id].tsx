@@ -1,9 +1,10 @@
+import { ChatRenderer } from "@/components/chat/chatsRenderer";
 import { Container } from "@/components/screen/container";
 import { getCurrentThemeObject, subscribeToTheme } from "@/constants/theme";
 import { BackArrow, Information } from "@/icons/navIcons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState, useSyncExternalStore } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 export default function ChatDetailScreen() {
   const router = useRouter();
@@ -19,6 +20,11 @@ export default function ChatDetailScreen() {
   };
 
   return (
+    <KeyboardAvoidingView
+    style={{ flex: 1 }}
+    behavior={Platform.OS === "ios" ? "padding" : "height"}
+    keyboardVerticalOffset={0}
+  >
     <Container style={styles.container}>
       <Pressable onPress={() => router.back()} style={styles.backButton}>
         <BackArrow color={"#60a5fa"} size={18} /><Text style={styles.backText}>Back</Text>
@@ -59,6 +65,8 @@ export default function ChatDetailScreen() {
         </Pressable>
       </View>
 
+      <ChatRenderer />
+
       <View style={styles.composer}>
         <TextInput
           value={message}
@@ -80,6 +88,7 @@ export default function ChatDetailScreen() {
         </Pressable>
       </View>
     </Container>
+    </KeyboardAvoidingView>
   );
 }
 
