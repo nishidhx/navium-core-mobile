@@ -73,7 +73,7 @@ const ChatCardStyles = StyleSheet.create({
     //     height: 80,
     //     alignItems: "center"
     // },
-   ChatCardContainer: {
+    ChatCardContainer: {
         flexDirection: "row",
         alignItems: "center",
         gap: 16,
@@ -96,7 +96,7 @@ const ChatCardStyles = StyleSheet.create({
         borderRadius: 50
     },
     ChatNameTitle: {
-        fontSize: 20,
+        fontSize: 16,
         fontFamily: "HankenGrotesk-Variable",
         fontWeight: "400",
     },

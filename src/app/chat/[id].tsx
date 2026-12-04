@@ -1,93 +1,116 @@
 import { ChatRenderer } from "@/components/chat/chatsRenderer";
 import { Container } from "@/components/screen/container";
 import { getCurrentThemeObject, subscribeToTheme } from "@/constants/theme";
+import { ChatMessage, getMessagesForChat } from "@/data/data";
 import { BackArrow, Information } from "@/icons/navIcons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 export default function ChatDetailScreen() {
   const router = useRouter();
   const { id, image } = useLocalSearchParams<{ id?: string; image?: string }>();
+  const chatId = typeof id === "string" ? id : undefined;
   const currentTheme = useSyncExternalStore(subscribeToTheme, getCurrentThemeObject, getCurrentThemeObject);
   const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>(() => getMessagesForChat(chatId));
   const imageUrl = typeof image === "string" ? image : undefined;
   const avatarSource = imageUrl ? { uri: imageUrl } : require("../../../assets/images/profile.png");
 
+  useEffect(() => {
+    setMessages(getMessagesForChat(chatId));
+  }, [chatId]);
+
   const handleSend = () => {
-    if (!message.trim()) return;
+    const trimmed = message.trim();
+    if (!trimmed) return;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        text: trimmed,
+        sender: "me",
+        timestamp: new Date().toISOString(),
+        status: "sent",
+      },
+    ]);
     setMessage("");
   };
 
   return (
     <KeyboardAvoidingView
-    style={{ flex: 1 }}
-    behavior={Platform.OS === "ios" ? "padding" : "height"}
-    keyboardVerticalOffset={0}
-  >
-    <Container style={styles.container}>
-      <Pressable onPress={() => router.back()} style={styles.backButton}>
-        <BackArrow color={"#60a5fa"} size={18} /><Text style={styles.backText}>Back</Text>
-      </Pressable>
-      
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={0}
+    >
+      <Container style={styles.container}>
 
-      <View style={styles.titleContainer}>
-        <View style={[styles.titleWrapper, {
-          backgroundColor: currentTheme.SecondaryBackgroundColor,
-          borderColor: currentTheme.borderColor,
-        }]}>
-          <View style={[styles.imageWrapper]}>
-        <Image source={avatarSource} style={[styles.profileImage, { borderWidth: 1, borderColor: currentTheme.borderColor }]} />
-      </View>
-          <Text
+
+
+        <View style={styles.titleContainer}>
+          <Pressable onPress={() => router.back()} style={styles.backButton}>
+            <BackArrow color={"#60a5fa"} size={18} />
+            <Text style={styles.backText}>Back</Text>
+          </Pressable>
+          <View style={[styles.titleWrapper, {
+            backgroundColor: currentTheme.SecondaryBackgroundColor,
+            borderColor: currentTheme.borderColor,
+          }]}>
+            <View style={[styles.imageWrapper]}>
+              <Image source={avatarSource} style={[styles.profileImage, { borderWidth: 1, borderColor: currentTheme.borderColor }]} />
+            </View>
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[
+                styles.title,
+                {
+                  borderColor: currentTheme.borderColor,
+                  color: currentTheme.textColor
+                },
+              ]}
+            >
+              {id ?? "details"}
+            </Text>
+          </View>
+
+          <Pressable
             style={[
-              styles.title,
+              styles.subtitle,
               {
+                backgroundColor: currentTheme.SecondaryBackgroundColor,
                 borderColor: currentTheme.borderColor,
-                color: currentTheme.textColor
               },
             ]}
           >
-            {id ?? "details"}
-          </Text>
+            <Information color={currentTheme.textColor} size={22} />
+          </Pressable>
         </View>
 
-        <Pressable
-          style={[
-            styles.subtitle,
-            {
-              backgroundColor: currentTheme.SecondaryBackgroundColor,
-              borderColor: currentTheme.borderColor,
-            },
-          ]}
-        >
-          <Information color={currentTheme.textColor} size={26} />
-        </Pressable>
-      </View>
+        <ChatRenderer messages={messages} chatId={chatId} />
 
-      <ChatRenderer />
-
-      <View style={styles.composer}>
-        <TextInput
-          value={message}
-          onChangeText={setMessage}
-          placeholder="Type a message"
-          placeholderTextColor={currentTheme.secondaryFontColor ?? "#94a3b8"}
-          style={[
-            styles.input,
-            {
-              backgroundColor: currentTheme.SecondaryBackgroundColor,
-              borderColor: currentTheme.borderColor,
-              color: currentTheme.textColor,
-            },
-          ]}
-          multiline
-        />
-        <Pressable onPress={handleSend} style={styles.sendButton}>
-          <Text style={styles.sendText}>Send</Text>
-        </Pressable>
-      </View>
-    </Container>
+        <View style={styles.composer}>
+          <TextInput
+            value={message}
+            onChangeText={setMessage}
+            placeholder="Type a message"
+            placeholderTextColor={currentTheme.secondaryFontColor ?? "#94a3b8"}
+            style={[
+              styles.input,
+              {
+                backgroundColor: currentTheme.SecondaryBackgroundColor,
+                borderColor: currentTheme.borderColor,
+                color: currentTheme.textColor,
+              },
+            ]}
+            multiline
+          />
+          <Pressable onPress={handleSend} style={styles.sendButton}>
+            <Text style={styles.sendText}>Send</Text>
+          </Pressable>
+        </View>
+      </Container>
     </KeyboardAvoidingView>
   );
 }
@@ -99,58 +122,60 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   backButton: {
-    paddingHorizontal: 14,
+    flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20,
+    justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 10,
   },
   backText: {
     color: "#60a5fa",
-    fontSize: 16,
+    fontSize: 15,
+    fontWeight: "600",
   },
   imageWrapper: {
-    marginLeft: 10,
-  marginRight: 12,
-  justifyContent: "center",
-  alignItems: "center",
+    justifyContent: "center",
+    alignItems: "center",
   },
   profileImage: {
-    width: 48,
-  height: 48,
-  borderRadius: 24,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   titleContainer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    alignContent: "center",
     gap: 8,
   },
   titleWrapper: {
-    flex: 1,
-  flexDirection: "row",
-  alignItems: "center",
-  borderWidth: 1,
-  borderRadius: 50,
-  paddingVertical: 5,
-  paddingHorizontal: 8,
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 50,
+    paddingVertical: 4,
+    paddingLeft: 4,
+    paddingRight: 14,
   },
 
   title: {
-    paddingVertical: 10,
-    width: "90%",
-    paddingHorizontal: 16,
+    flexShrink: 1,
     color: "#fff",
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: "700",
-
   },
   subtitle: {
-    height: 60,
-    width: 60,
+    flexShrink: 0,
+    height: 52,
+    width: 52,
     borderWidth: 1,
-    borderRadius: 100,
+    borderRadius: 26,
     justifyContent: "center",
     alignItems: "center",
   },

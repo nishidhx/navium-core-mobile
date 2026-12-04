@@ -2,11 +2,11 @@ import { ChatItem } from "@/components/chat/ChatSort";
 import { FormatDate } from "@/lib/formatDate";
 
 
-const chatsContents: ChatItem[]  = [
+const chatsContents: ChatItem[] = [
     {
         id: "1",
-        title: "Alex Johnson",
-        image: "https://randomuser.me/api/portraits/men/11.jpg",
+        title: "Navya",
+        image: "https://res.cloudinary.com/ddyqtrozr/image/upload/v1796415038/navya_wiswzn.png",
         lastMessage: "Hey, are we still meeting today?",
         lastMessageAt: "2026-07-21T09:15:00Z",
         unreadCount: 2,
@@ -125,6 +125,138 @@ const chatsContents: ChatItem[]  = [
     },
 ]
 
+export type ChatMessage = {
+    id: string;
+    text: string;
+    sender: "me" | "other";
+    timestamp: string;
+    senderName?: string;
+    status?: "sent" | "delivered" | "read";
+};
+
+export const defaultChatMessages: ChatMessage[] = [
+    {
+        id: "default-1",
+        text: "Hey there! Welcome to the chat.",
+        sender: "other",
+        timestamp: "2026-07-21T09:00:00Z",
+    },
+    {
+        id: "default-2",
+        text: "Thanks! Just checking in on the updates.",
+        sender: "me",
+        timestamp: "2026-07-21T09:05:00Z",
+        status: "read",
+    },
+    {
+        id: "default-3",
+        text: "Everything is on track. Let me know if you need anything.",
+        sender: "other",
+        timestamp: "2026-07-21T09:10:00Z",
+    },
+];
+
+const chatMessagesByTitle: Record<string, ChatMessage[]> = {
+    "Navya": [
+        {
+            id: "alex-1",
+            text: "Hey! How is the sprint going so far?",
+            sender: "other",
+            timestamp: "2026-10-05T08:50:00Z",
+        },
+        {
+            id: "alex-1",
+            text: "Hey! How is the sprint going so far?",
+            sender: "other",
+            timestamp: "2026-12-05T08:50:00Z",
+        },
+        {
+            id: "alex-2",
+            text: "Pretty good! Wrapping up the chat UI today.",
+            sender: "me",
+            timestamp: "2026-12-05T09:02:00Z",
+            status: "read",
+        },
+        {
+            id: "alex-3",
+            text: "M pdhne jaa rhi hb",
+            sender: "other",
+            timestamp: "2026-12-05T09:08:00Z",
+        },
+        {
+            id: "alex-4",
+            text: "ab*",
+            sender: "other",
+            timestamp: "2026-12-05T09:15:00Z",
+        },
+    ],
+    "Design Team": [
+        {
+            id: "design-1",
+            text: "We updated the spacing tokens for the message bubbles.",
+            sender: "other",
+            senderName: "Maya",
+            timestamp: "2026-07-21T08:20:00Z",
+        },
+        {
+            id: "design-2",
+            text: "Got it, pulling the latest Figma specs now.",
+            sender: "me",
+            timestamp: "2026-07-21T08:30:00Z",
+            status: "read",
+        },
+        {
+            id: "design-3",
+            text: "The new mockups are ready for review.",
+            sender: "other",
+            senderName: "Liam",
+            timestamp: "2026-07-21T08:42:00Z",
+        },
+    ],
+};
+
+export const getMessagesForChat = (chatKey?: string): ChatMessage[] => {
+    if (!chatKey) return defaultChatMessages;
+
+    if (chatMessagesByTitle[chatKey]) {
+        return chatMessagesByTitle[chatKey];
+    }
+
+    const matchedChat = chatsContents.find(
+        (chat) => chat.title === chatKey || chat.id === chatKey
+    );
+
+    if (matchedChat) {
+        return [
+            {
+                id: `${matchedChat.id}-1`,
+                text: `Started conversation with ${matchedChat.title ?? "contact"}.`,
+                sender: "other",
+                timestamp: matchedChat.lastMessageAt ?? "2026-07-21T09:00:00Z",
+            },
+            {
+                id: `${matchedChat.id}-2`,
+                text: "Sounds good, keep me posted!",
+                sender: "me",
+                timestamp: matchedChat.lastMessageAt ?? "2026-07-21T09:05:00Z",
+                status: "read",
+            },
+            ...(matchedChat.lastMessage
+                ? [
+                    {
+                        id: `${matchedChat.id}-3`,
+                        text: matchedChat.lastMessage,
+                        sender: "other" as const,
+                        timestamp: matchedChat.lastMessageAt ?? "2026-07-21T09:15:00Z",
+                    },
+                ]
+                : []),
+        ];
+    }
+
+    return defaultChatMessages;
+};
+
 export const chats = chatsContents.map((chat) => {
-    return {...chat, date: FormatDate(chat.lastMessageAt || '') }
+    return { ...chat, date: FormatDate(chat.lastMessageAt || '') }
 });
