@@ -7,4 +7,5 @@ export const STORAGE_KEYS = {
     USER: "user",
     THEME: "theme",
     SETTINGS: "appSettings",
+    PLT_TK: "plt_tk",
 } as const;

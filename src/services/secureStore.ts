@@ -37,6 +37,7 @@ export class SecureStorage {
                 SecureStore.deleteItemAsync("accessToken"),
                 SecureStore.deleteItemAsync("refreshToken"),
                 SecureStore.deleteItemAsync("user"),
+                SecureStore.deleteItemAsync("plt_tk"),
             ]);
         } catch (error) {
             console.error("Failed to clear secure storage:", error);

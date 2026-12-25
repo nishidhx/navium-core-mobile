@@ -8,11 +8,19 @@ import {
     initialHomePosts,
     PostMedia,
 } from "@/data/data";
+import { AuthStoarge } from "@/lib/authStorage";
 import {
     getAppSettings,
     initializeAppSettings,
     subscribeToAppSettings,
 } from "@/lib/settingsStorage";
+import {
+    createPost,
+    fetchUserPosts,
+    fetchUserProfile,
+    isDemoSession,
+    UserPost,
+} from "@/services/profileService";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
     FlatList,
@@ -51,17 +59,124 @@ export const HomeView = () => {
         getAppSettings
     );
     const [posts, setPosts] = useState<HomePost[]>(initialHomePosts);
+    const [currentUser, setCurrentUser] = useState<{
+        displayName: string;
+        firstName: string;
+        handle: string;
+        avatarUrl?: string;
+    }>({
+        displayName: "Navium User",
+        firstName: "User",
+        handle: "@user",
+    });
     const [activeFilter, setActiveFilter] = useState<HomeFeedFilter>(
         appSettings.defaultFeedFilter
     );
     const [showComposer, setShowComposer] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
 
+    const mapRemoteUserPost = useCallback((remote: UserPost): HomePost => {
+        const fullName =
+            [remote.user?.firstname, remote.user?.lastname]
+                .filter(Boolean)
+                .join(" ")
+                .trim() ||
+            remote.user?.username ||
+            "User";
+        const handle = remote.user?.username ? `@${remote.user.username}` : "@user";
+        const lines = (remote.description || "").split(/\n+/);
+        const title = lines[0]?.trim() || "Post";
+        const body = lines.slice(1).join("\n").trim();
+
+        return {
+            id: remote.id,
+            authorName: fullName,
+            authorHandle: handle,
+            title,
+            body,
+            tag: "Update",
+            media: remote.media?.map((m) => ({
+                uri: m.url,
+                type: m.type?.toLowerCase().includes("video") ? "video" : "image",
+            })),
+            createdAt: "Recent",
+            isFollowing: true,
+            likes: remote.analytics?.likeCount ?? remote.likes?.length ?? 0,
+            reposts: remote.analytics?.respostCount ?? remote.reposts?.length ?? 0,
+            comments: remote.analytics?.commentCount ?? remote.comments?.length ?? 0,
+            bookmarks: remote.analytics?.bookmarkCount ?? 0,
+        };
+    }, []);
+
+    const syncHomeData = useCallback(async () => {
+        try {
+            const cached = (await AuthStoarge.getUser()) as Record<string, unknown> | null;
+            if (cached && typeof cached === "object") {
+                const first =
+                    typeof cached.firstname === "string"
+                        ? cached.firstname
+                        : typeof cached.name === "string"
+                        ? cached.name.split(/\s+/)[0]
+                        : "";
+                const last =
+                    typeof cached.lastname === "string"
+                        ? cached.lastname
+                        : typeof cached.name === "string"
+                        ? cached.name.split(/\s+/).slice(1).join(" ")
+                        : "";
+                const username =
+                    typeof cached.username === "string" ? cached.username : "";
+                const avatar =
+                    typeof cached.image_url === "string" ? cached.image_url : undefined;
+                if (first || username) {
+                    setCurrentUser({
+                        displayName: [first, last].filter(Boolean).join(" ").trim() || username,
+                        firstName: first || username,
+                        handle: username ? `@${username}` : "@user",
+                        avatarUrl: avatar,
+                    });
+                }
+            }
+        } catch {
+            // Ignore cache read error
+        }
+
+        if (await isDemoSession()) return;
+
+        const [profileRes, postsRes] = await Promise.allSettled([
+            fetchUserProfile(),
+            fetchUserPosts(),
+        ]);
+
+        if (profileRes.status === "fulfilled") {
+            const p = profileRes.value;
+            const displayName =
+                [p.firstname, p.lastname].filter(Boolean).join(" ").trim() ||
+                p.username;
+            setCurrentUser({
+                displayName,
+                firstName: p.firstname || p.username,
+                handle: p.username ? `@${p.username}` : "@user",
+                avatarUrl: p.image_url || undefined,
+            });
+        }
+
+        if (postsRes.status === "fulfilled" && postsRes.value.length > 0) {
+            const remoteMapped = postsRes.value.map(mapRemoteUserPost);
+            setPosts((prev) => {
+                const remoteIds = new Set(remoteMapped.map((item) => item.id));
+                const remaining = prev.filter((item) => !remoteIds.has(item.id));
+                return [...remoteMapped, ...remaining];
+            });
+        }
+    }, [mapRemoteUserPost]);
+
     useEffect(() => {
         initializeAppSettings().then((loaded) => {
             setActiveFilter(loaded.defaultFeedFilter);
         });
-    }, []);
+        void syncHomeData();
+    }, [syncHomeData]);
 
     const unreadChatsCount = useMemo(
         () => chats.reduce((sum, chat) => sum + (chat.unreadCount ?? 0), 0),
@@ -107,7 +222,7 @@ export const HomeView = () => {
     );
 
     const handlePublish = useCallback(
-        ({
+        async ({
             title,
             body,
             tag,
@@ -118,10 +233,35 @@ export const HomeView = () => {
             tag: HomePostTag;
             media?: PostMedia[];
         }) => {
+            const isDefaultTitle = title === "Quick update" || title === "Shared media";
+            const description =
+                !isDefaultTitle && body
+                    ? `${title}\n${body}`
+                    : body || title;
+
+            let createdId = `post-${Date.now()}`;
+            let authorName = currentUser.displayName;
+            let authorHandle = currentUser.handle;
+
+            if (!(await isDemoSession())) {
+                const created = await createPost({
+                    description,
+                    media: media?.map((item) => ({
+                        url: item.uri,
+                        type: item.type === "video" ? "VIDEO" : "IMAGE",
+                    })),
+                });
+                createdId = created.id;
+                if (created.user?.username) {
+                    authorHandle = `@${created.user.username}`;
+                }
+            }
+
             const newPost: HomePost = {
-                id: `post-${Date.now()}`,
-                authorName: "Nishidh Singh",
-                authorHandle: "@xnishidh",
+                id: createdId,
+                authorName,
+                authorHandle,
+                authorAvatar: currentUser.avatarUrl,
                 title,
                 body,
                 tag,
@@ -139,19 +279,18 @@ export const HomeView = () => {
                 setActiveFilter("All");
             }
         },
-        [activeFilter]
+        [activeFilter, currentUser]
     );
 
     const handleRemovePost = useCallback((postId: string) => {
         setPosts((prev) => prev.filter((post) => post.id !== postId));
     }, []);
 
-    const handleRefresh = useCallback(() => {
+    const handleRefresh = useCallback(async () => {
         setRefreshing(true);
-        setTimeout(() => {
-            setRefreshing(false);
-        }, 450);
-    }, []);
+        await syncHomeData();
+        setRefreshing(false);
+    }, [syncHomeData]);
 
     const renderPost: ListRenderItem<HomePost> = useCallback(
         ({ item }) => (
@@ -188,6 +327,8 @@ export const HomeView = () => {
                     <View>
                         <HomeHeader
                             unreadChatsCount={unreadChatsCount}
+                            userName={currentUser.firstName}
+                            avatarUrl={currentUser.avatarUrl}
                             onComposePress={() => setShowComposer((prev) => !prev)}
                         />
                         <ActiveStories
@@ -196,6 +337,7 @@ export const HomeView = () => {
                         />
                         {showComposer ? (
                             <QuickPostBox
+                                avatarUrl={currentUser.avatarUrl}
                                 onPublish={handlePublish}
                                 onCancel={() => setShowComposer(false)}
                             />

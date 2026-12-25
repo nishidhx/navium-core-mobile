@@ -7,12 +7,14 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 export type HomeHeaderProps = {
     unreadChatsCount?: number;
     userName?: string;
+    avatarUrl?: string;
     onComposePress?: () => void;
 };
 
 export const HomeHeader = ({
     unreadChatsCount = 0,
-    userName = "Nishidh",
+    userName = "User",
+    avatarUrl,
     onComposePress,
 }: HomeHeaderProps) => {
     const router = useRouter();
@@ -34,6 +36,24 @@ export const HomeHeader = ({
             </View>
 
             <View style={styles.actionsRow}>
+                <Pressable
+                    onPress={() => router.push("/search")}
+                    accessibilityLabel="Search users"
+                    style={[
+                        styles.iconButton,
+                        {
+                            backgroundColor: currentTheme.SecondaryBackgroundColor,
+                            borderColor: currentTheme.borderColor,
+                        },
+                    ]}
+                >
+                    <Ionicons
+                        name="search-outline"
+                        size={19}
+                        color={currentTheme.textColor}
+                    />
+                </Pressable>
+
                 {onComposePress ? (
                     <Pressable
                         onPress={onComposePress}
@@ -76,30 +96,16 @@ export const HomeHeader = ({
                 </Pressable>
 
                 <Pressable
-                    onPress={() => router.push("/accounts/(tabs)/settings")}
-                    accessibilityLabel="Open settings"
-                    style={[
-                        styles.iconButton,
-                        {
-                            backgroundColor: currentTheme.SecondaryBackgroundColor,
-                            borderColor: currentTheme.borderColor,
-                        },
-                    ]}
-                >
-                    <Ionicons
-                        name="settings-outline"
-                        size={19}
-                        color={currentTheme.textColor}
-                    />
-                </Pressable>
-
-                <Pressable
                     onPress={() => router.push("/accounts/(tabs)/profile")}
                     accessibilityLabel="Open profile"
                     style={[styles.avatarButton, { borderColor: currentTheme.borderColor }]}
                 >
                     <Image
-                        source={require("../../../assets/images/profile.png")}
+                        source={
+                            avatarUrl && avatarUrl.trim().length > 0
+                                ? { uri: avatarUrl.trim() }
+                                : require("../../../assets/images/profile.png")
+                        }
                         style={styles.avatar}
                     />
                 </Pressable>

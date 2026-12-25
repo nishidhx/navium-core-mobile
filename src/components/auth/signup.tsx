@@ -1,7 +1,7 @@
 "use client"
 
 import { LoaderIcon } from "@/icons/mainIcons"
-import { AuthStoarge } from "@/lib/authStorage"
+import { AuthStoarge, persistAuthSession } from "@/lib/authStorage"
 import { LinearGradient } from "expo-linear-gradient"
 import { useRouter } from "expo-router"
 import { useEffect, useState } from "react"
@@ -144,6 +144,7 @@ export const Signup = () => {
         try {
             const response = await fetch("https://api.aurenith.space/api/v1/register_plt", {
                 method: "POST",
+                credentials: "include",
                 body: JSON.stringify({
                     firstname: fullName.split(' ')[0],
                     lastname: fullName.split(' ')[1],
@@ -165,9 +166,8 @@ export const Signup = () => {
                 return
             }
 
-            const data = await response.json()
-            const authToken =
-                data.token ?? data.accessToken ?? data.refreshToken ?? data.crsf
+            const data = (await response.json()) as Record<string, unknown>
+            const hasSession = await persistAuthSession(response, data)
 
             await AuthStoarge.saveUser(
                 JSON.stringify({
@@ -179,8 +179,7 @@ export const Signup = () => {
                 })
             )
 
-            if (authToken) {
-                await AuthStoarge.setAccessToken(authToken)
+            if (hasSession) {
                 setIsLoading(false)
                 router.replace("/accounts/(tabs)/profile")
                 return

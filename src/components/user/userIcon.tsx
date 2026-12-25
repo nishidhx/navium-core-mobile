@@ -1,12 +1,17 @@
 import { Image, StyleSheet, View } from "react-native"
 
-export const UserIcon = () => {
+export const UserIcon = ({ imageUrl }: { imageUrl?: string }) => {
+    const source =
+        imageUrl && imageUrl.trim().length > 0
+            ? { uri: imageUrl.trim() }
+            : require("../../../assets/images/profile.png");
+
     return (
         <View style={UserIconStyles.IconView}>
             <View>
                 <Image
                 style={UserIconStyles.IconImage}
-                source={require("../../../assets/images/profile.png")}
+                source={source}
             />
             </View>
         </View>

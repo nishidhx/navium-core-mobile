@@ -1,196 +1,494 @@
-import { getCurrentThemeObject, subscribeToTheme } from "@/constants/theme"
-import { useState, useSyncExternalStore } from "react"
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { getCurrentThemeObject, subscribeToTheme } from "@/constants/theme";
+import {
+    BookmarkedPostItem,
+    FeedPostSummary,
+    formatCompactCount,
+    formatProfileEpochDate,
+    RepostedPostItem,
+    UserPost,
+    UserPostMedia,
+} from "@/services/profileService";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image as ExpoImage } from "expo-image";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
-const tabItems = ["Posts", "Bookmarks", "Reposts"] as const
+const tabItems = ["Posts", "Bookmarks", "Reposts"] as const;
 
-type TabItem = (typeof tabItems)[number]
+type TabItem = (typeof tabItems)[number];
 
-type ContentItem = {
-    title: string
-    description: string
-    timestamp: string
-    likes?: number
-    reposts?: number
-    bookmarks?: number
-}
+export type UserActiveProps = {
+    posts?: UserPost[];
+    bookmarks?: BookmarkedPostItem[];
+    reposts?: RepostedPostItem[];
+    isLoading?: boolean;
+    postsError?: string | null;
+    bookmarksError?: string | null;
+    repostsError?: string | null;
+    onToggleBookmark?: (post: FeedPostSummary) => void;
+    onToggleRepost?: (post: FeedPostSummary) => void;
+};
 
-const tabContent: Record<TabItem, ContentItem[]> = {
-    Posts: [
-        {
-            title: "Just finished a run in the park.",
-            description: "Feeling great after a 5k with fresh air and good music.",
-            timestamp: "2h ago",
-            likes: 42,
-            reposts: 8,
-            bookmarks: 12,
-        },
-        {
-            title: "New app update is live!",
-            description: "Added dark mode improvements and faster profile loading.",
-            timestamp: "5h ago",
-            likes: 86,
-            reposts: 14,
-            bookmarks: 19,
-        },
-        {
-            title: "Coffee and code all day.",
-            description: "Building features with a strong espresso by my side.",
-            timestamp: "1d ago",
-            likes: 66,
-            reposts: 11,
-            bookmarks: 9,
-        },
-        {
-            title: "Late night UI polish.",
-            description: "Spent time fine-tuning spacing and shadows for the profile card.",
-            timestamp: "1d ago",
-            likes: 81,
-            reposts: 22,
-            bookmarks: 15,
-        },
-        {
-            title: "Weekend hiking plan.",
-            description: "Looking forward to a trail run with friends at sunrise.",
-            timestamp: "2d ago",
-            likes: 38,
-            reposts: 6,
-            bookmarks: 7,
-        },
-        {
-            title: "Design review notes.",
-            description: "Shared updates on the new onboarding flow with the team.",
-            timestamp: "3d ago",
-            likes: 55,
-            reposts: 10,
-            bookmarks: 20,
-        },
-    ],
-    Bookmarks: [
-        {
-            title: "React Native tips for list performance.",
-            description: "A quick reference for optimizing FlatList and ScrollView.",
-            timestamp: "3d ago",
-            bookmarks: 34,
-            likes: 20,
-        },
-        {
-            title: "Design system patterns.",
-            description: "Reusable UI components that scale across products.",
-            timestamp: "6d ago",
-            bookmarks: 22,
-            likes: 11,
-        },
-        {
-            title: "Expo router guide.",
-            description: "Navigation best practices for Expo and React Native.",
-            timestamp: "1w ago",
-            bookmarks: 18,
-            likes: 7,
-        },
-        {
-            title: "Accessibility checklist.",
-            description: "A bookmark for screen reader and color contrast best practices.",
-            timestamp: "8d ago",
-            bookmarks: 12,
-            likes: 5,
-        },
-    ],
-    Reposts: [
-        {
-            title: "Team wins hackathon!",
-            description: "Celebrating our project going from idea to prototype in 24 hours.",
-            timestamp: "12h ago",
-            reposts: 52,
-            likes: 110,
-        },
-        {
-            title: "Open source release notes.",
-            description: "New version includes bug fixes, docs updates, and performance gains.",
-            timestamp: "1d ago",
-            reposts: 29,
-            likes: 74,
-        },
-        {
-            title: "UI inspiration board.",
-            description: "A curated set of landing pages and mobile screens worth bookmarking.",
-            timestamp: "2d ago",
-            reposts: 18,
-            likes: 38,
-        },
-        {
-            title: "Design sprint highlights.",
-            description: "Reposting a summary of the week’s top product decisions.",
-            timestamp: "3d ago",
-            reposts: 14,
-            likes: 28,
-        },
-    ],
-}
+type CardRenderItem = {
+    key: string;
+    post: FeedPostSummary;
+    authorDisplayName: string;
+    authorHandle?: string;
+    timestampLabel?: string;
+    comments?: Array<{ id: string; content: string }>;
+    analytics?: UserPost["analytics"];
+    likesCount?: number;
+    repostsCount?: number;
+    commentsCount?: number;
+};
 
-const formatMeta = (item: ContentItem) => {
-    const parts = [item.timestamp]
-    if (item.likes !== undefined) {
-        parts.push(`${item.likes} likes`)
-    }
-    if (item.reposts !== undefined) {
-        parts.push(`${item.reposts} reposts`)
-    }
-    if (item.bookmarks !== undefined) {
-        parts.push(`${item.bookmarks} bookmarks`)
-    }
-    return parts.join(" · ")
-}
+export const UserActive = ({
+    posts = [],
+    bookmarks = [],
+    reposts = [],
+    isLoading = false,
+    postsError = null,
+    bookmarksError = null,
+    repostsError = null,
+    onToggleBookmark,
+    onToggleRepost,
+}: UserActiveProps) => {
+    const currentTheme = useSyncExternalStore(
+        subscribeToTheme,
+        getCurrentThemeObject,
+        getCurrentThemeObject
+    );
+    const [activeTab, setActiveTab] = useState<TabItem>("Posts");
 
-const parseTimestamp = (timestamp: string) => {
-    const [value, unit] = timestamp.split(" ")[0].match(/(\d+)([hdw])/)?.slice(1) ?? []
-    const amount = Number(value)
-    if (unit === "h") return amount * 60
-    if (unit === "d") return amount * 60 * 24
-    if (unit === "w") return amount * 60 * 24 * 7
-    return Number.MAX_SAFE_INTEGER
-}
+    const bookmarkedPostIds = useMemo(
+        () => new Set(bookmarks.map((item) => item.post?.id).filter(Boolean)),
+        [bookmarks]
+    );
+    const repostedPostIds = useMemo(
+        () => new Set(reposts.map((item) => item.post?.id).filter(Boolean)),
+        [reposts]
+    );
 
-const sortByNewest = (items: ContentItem[]) =>
-    [...items].sort((a, b) => parseTimestamp(a.timestamp) - parseTimestamp(b.timestamp))
+    const renderMediaGrid = (media?: UserPostMedia[]) => {
+        if (!media || media.length === 0) return null;
 
-export const UserActive = () => {
-        const currentTheme = useSyncExternalStore(subscribeToTheme, getCurrentThemeObject, getCurrentThemeObject);
-    
-    const [activeTab, setActiveTab] = useState<TabItem>("Posts")
-    const selectedContent = sortByNewest(tabContent[activeTab] ?? tabContent.Posts)
+        return (
+            <View style={UserActiveStyles.mediaGrid}>
+                {media.map((item) => {
+                    const isVideo = item.type?.toLowerCase().includes("video");
+                    return (
+                        <View
+                            key={item.id}
+                            style={[
+                                UserActiveStyles.mediaItem,
+                                media.length === 1
+                                    ? UserActiveStyles.singleMediaItem
+                                    : UserActiveStyles.multiMediaItem,
+                                { borderColor: currentTheme.borderColor },
+                            ]}
+                        >
+                            <ExpoImage
+                                source={{ uri: item.url }}
+                                style={UserActiveStyles.mediaImage}
+                                contentFit="cover"
+                            />
+                            {isVideo ? (
+                                <View style={UserActiveStyles.videoOverlay}>
+                                    <Ionicons name="play-circle" size={30} color="#ffffff" />
+                                </View>
+                            ) : null}
+                        </View>
+                    );
+                })}
+            </View>
+        );
+    };
+
+    const renderEmptyOrLoading = (emptyTitle: string, emptyBody: string, error: string | null) => {
+        if (isLoading) {
+            return (
+                <View style={UserActiveStyles.stateBox}>
+                    <ActivityIndicator size="small" color="#60a5fa" />
+                </View>
+            );
+        }
+
+        return (
+            <View
+                style={[
+                    UserActiveStyles.card,
+                    UserActiveStyles.emptyCard,
+                    {
+                        backgroundColor: currentTheme.SecondaryBackgroundColor,
+                        borderColor: currentTheme.borderColor,
+                    },
+                ]}
+            >
+                <Text style={[UserActiveStyles.cardTitle, { color: currentTheme.textColor }]}>
+                    {error ? `Could not load ${activeTab.toLowerCase()}` : emptyTitle}
+                </Text>
+                <Text
+                    style={[
+                        UserActiveStyles.cardDescription,
+                        { color: currentTheme.secondaryFontColor, textAlign: "center" },
+                    ]}
+                >
+                    {error ?? emptyBody}
+                </Text>
+            </View>
+        );
+    };
+
+    const renderCard = ({
+        key,
+        post,
+        authorDisplayName,
+        authorHandle,
+        timestampLabel,
+        comments,
+        analytics,
+        likesCount,
+        repostsCount,
+        commentsCount,
+    }: CardRenderItem) => {
+        const isBookmarked = bookmarkedPostIds.has(post.id);
+        const isReposted = repostedPostIds.has(post.id);
+
+        return (
+            <View
+                key={key}
+                style={[
+                    UserActiveStyles.card,
+                    {
+                        backgroundColor: currentTheme.SecondaryBackgroundColor,
+                        borderColor: currentTheme.borderColor,
+                    },
+                ]}
+            >
+                <View style={UserActiveStyles.postHeader}>
+                    <View style={UserActiveStyles.authorGroup}>
+                        <Text
+                            numberOfLines={1}
+                            style={[UserActiveStyles.authorName, { color: currentTheme.textColor }]}
+                        >
+                            {authorDisplayName}
+                        </Text>
+                        {authorHandle ? (
+                            <Text
+                                numberOfLines={1}
+                                style={[
+                                    UserActiveStyles.authorHandle,
+                                    { color: currentTheme.secondaryFontColor },
+                                ]}
+                            >
+                                @{authorHandle}
+                            </Text>
+                        ) : null}
+                        {timestampLabel ? (
+                            <Text
+                                style={[
+                                    UserActiveStyles.timestampText,
+                                    { color: currentTheme.secondaryFontColor },
+                                ]}
+                            >
+                                · {timestampLabel}
+                            </Text>
+                        ) : null}
+                    </View>
+                    {post.type ? (
+                        <View style={UserActiveStyles.typePill}>
+                            <Text style={UserActiveStyles.typePillText}>{post.type}</Text>
+                        </View>
+                    ) : null}
+                </View>
+
+                {post.description ? (
+                    <Text style={[UserActiveStyles.cardDescription, { color: currentTheme.textColor }]}>
+                        {post.description}
+                    </Text>
+                ) : null}
+
+                {renderMediaGrid(post.media)}
+
+                {comments && comments.length > 0 ? (
+                    <View
+                        style={[
+                            UserActiveStyles.commentsBox,
+                            { borderTopColor: currentTheme.borderBottomColor },
+                        ]}
+                    >
+                        {comments.slice(0, 2).map((comment) => (
+                            <Text
+                                key={comment.id}
+                                numberOfLines={2}
+                                style={[
+                                    UserActiveStyles.commentLine,
+                                    { color: currentTheme.secondaryFontColor },
+                                ]}
+                            >
+                                • {comment.content}
+                            </Text>
+                        ))}
+                    </View>
+                ) : null}
+
+                <View
+                    style={[
+                        UserActiveStyles.analyticsRow,
+                        { borderTopColor: currentTheme.borderBottomColor },
+                    ]}
+                >
+                    {analytics ? (
+                        <>
+                            <View style={UserActiveStyles.metricItem}>
+                                <Ionicons
+                                    name="heart-outline"
+                                    size={14}
+                                    color={currentTheme.secondaryFontColor}
+                                />
+                                <Text
+                                    style={[
+                                        UserActiveStyles.metricText,
+                                        { color: currentTheme.secondaryFontColor },
+                                    ]}
+                                >
+                                    {formatCompactCount(likesCount)}
+                                </Text>
+                            </View>
+                            <View style={UserActiveStyles.metricItem}>
+                                <Ionicons
+                                    name="chatbubble-outline"
+                                    size={13}
+                                    color={currentTheme.secondaryFontColor}
+                                />
+                                <Text
+                                    style={[
+                                        UserActiveStyles.metricText,
+                                        { color: currentTheme.secondaryFontColor },
+                                    ]}
+                                >
+                                    {formatCompactCount(commentsCount)}
+                                </Text>
+                            </View>
+                        </>
+                    ) : null}
+
+                    <Pressable
+                        onPress={() => onToggleRepost?.(post)}
+                        disabled={!onToggleRepost}
+                        style={UserActiveStyles.metricItem}
+                    >
+                        <Ionicons
+                            name="repeat"
+                            size={15}
+                            color={isReposted ? "#22c55e" : currentTheme.secondaryFontColor}
+                        />
+                        <Text
+                            style={[
+                                UserActiveStyles.metricText,
+                                {
+                                    color: isReposted
+                                        ? "#22c55e"
+                                        : currentTheme.secondaryFontColor,
+                                },
+                            ]}
+                        >
+                            {analytics
+                                ? formatCompactCount(repostsCount)
+                                : isReposted
+                                ? "Reposted"
+                                : "Repost"}
+                        </Text>
+                    </Pressable>
+
+                    <Pressable
+                        onPress={() => onToggleBookmark?.(post)}
+                        disabled={!onToggleBookmark}
+                        style={UserActiveStyles.metricItem}
+                    >
+                        <Ionicons
+                            name={isBookmarked ? "bookmark" : "bookmark-outline"}
+                            size={14}
+                            color={isBookmarked ? "#60a5fa" : currentTheme.secondaryFontColor}
+                        />
+                        <Text
+                            style={[
+                                UserActiveStyles.metricText,
+                                {
+                                    color: isBookmarked
+                                        ? "#60a5fa"
+                                        : currentTheme.secondaryFontColor,
+                                },
+                            ]}
+                        >
+                            {analytics
+                                ? formatCompactCount(analytics.bookmarkCount)
+                                : isBookmarked
+                                ? "Saved"
+                                : "Save"}
+                        </Text>
+                    </Pressable>
+
+                    {analytics ? (
+                        <>
+                            <View style={UserActiveStyles.metricItem}>
+                                <Ionicons
+                                    name="share-social-outline"
+                                    size={13}
+                                    color={currentTheme.secondaryFontColor}
+                                />
+                                <Text
+                                    style={[
+                                        UserActiveStyles.metricText,
+                                        { color: currentTheme.secondaryFontColor },
+                                    ]}
+                                >
+                                    {formatCompactCount(analytics.shareCount)}
+                                </Text>
+                            </View>
+                            <View style={UserActiveStyles.metricItem}>
+                                <Ionicons
+                                    name="eye-outline"
+                                    size={14}
+                                    color={currentTheme.secondaryFontColor}
+                                />
+                                <Text
+                                    style={[
+                                        UserActiveStyles.metricText,
+                                        { color: currentTheme.secondaryFontColor },
+                                    ]}
+                                >
+                                    {formatCompactCount(analytics.viewCount)}
+                                </Text>
+                            </View>
+                        </>
+                    ) : null}
+                </View>
+            </View>
+        );
+    };
+
+    const renderActiveTabContent = () => {
+        if (activeTab === "Posts") {
+            if (posts.length === 0) {
+                return renderEmptyOrLoading(
+                    "No posts yet",
+                    "Posts you publish will appear here.",
+                    postsError
+                );
+            }
+
+            return posts.map((post) => {
+                const fullName =
+                    [post.user?.firstname, post.user?.lastname]
+                        .filter(Boolean)
+                        .join(" ")
+                        .trim() ||
+                    post.user?.username ||
+                    "User";
+                return renderCard({
+                    key: `post-${post.id}`,
+                    post: {
+                        id: post.id,
+                        description: post.description,
+                        type: post.type,
+                        media: post.media,
+                        user: {
+                            id: post.user?.id ?? "",
+                            username: post.user?.username ?? "",
+                        },
+                    },
+                    authorDisplayName: fullName,
+                    authorHandle: post.user?.username,
+                    comments: post.comments,
+                    analytics: post.analytics,
+                    likesCount: post.analytics?.likeCount ?? post.likes?.length ?? 0,
+                    repostsCount: post.analytics?.respostCount ?? post.reposts?.length ?? 0,
+                    commentsCount: post.analytics?.commentCount ?? post.comments?.length ?? 0,
+                });
+            });
+        }
+
+        if (activeTab === "Bookmarks") {
+            const validBookmarks = bookmarks.filter((item) => Boolean(item.post));
+            if (validBookmarks.length === 0) {
+                return renderEmptyOrLoading(
+                    "No bookmarks yet",
+                    "Posts you bookmark will appear here.",
+                    bookmarksError
+                );
+            }
+
+            return validBookmarks.map((item) =>
+                renderCard({
+                    key: `bookmark-${item.id}`,
+                    post: item.post,
+                    authorDisplayName: item.post.user?.username || "User",
+                    authorHandle: item.post.user?.username,
+                })
+            );
+        }
+
+        const validReposts = reposts.filter((item) => Boolean(item.post));
+        if (validReposts.length === 0) {
+            return renderEmptyOrLoading(
+                "No reposts yet",
+                "Posts you repost will appear here.",
+                repostsError
+            );
+        }
+
+        return validReposts.map((item) =>
+            renderCard({
+                key: `repost-${item.id}`,
+                post: item.post,
+                authorDisplayName: item.post.user?.username || "User",
+                authorHandle: item.post.user?.username,
+                timestampLabel: formatProfileEpochDate(item.createdAt),
+            })
+        );
+    };
 
     return (
-        <View style={[UserActiveStyles.UserActiveContainer, { backgroundColor: currentTheme.backgroundColor }]}>
+        <View
+            style={[
+                UserActiveStyles.UserActiveContainer,
+                { backgroundColor: currentTheme.backgroundColor },
+            ]}
+        >
             <View style={UserActiveStyles.tabRow}>
                 {tabItems.map((tab) => {
-                    const isActive = tab === activeTab
+                    const isActive = tab === activeTab;
                     return (
                         <Pressable
                             key={tab}
-                            style={[UserActiveStyles.tabButton, isActive && [UserActiveStyles.tabButtonActive, {backgroundColor: currentTheme.SecondaryBackgroundColor}]]}
+                            style={[
+                                UserActiveStyles.tabButton,
+                                isActive && [
+                                    UserActiveStyles.tabButtonActive,
+                                    { backgroundColor: currentTheme.SecondaryBackgroundColor },
+                                ],
+                            ]}
                             onPress={() => setActiveTab(tab)}
                         >
-                            <Text style={[UserActiveStyles.tabText, {color: currentTheme.textColor} , isActive && UserActiveStyles.tabTextActive, {color: currentTheme.textColor}]}>
+                            <Text
+                                style={[
+                                    UserActiveStyles.tabText,
+                                    { color: currentTheme.textColor },
+                                    isActive && UserActiveStyles.tabTextActive,
+                                ]}
+                            >
                                 {tab}
                             </Text>
                             {isActive && <View style={UserActiveStyles.activeIndicator} />}
                         </Pressable>
-                    )
+                    );
                 })}
             </View>
-            <View style={[UserActiveStyles.contentContainer, ]}>
-                {selectedContent.map((item, index) => (
-                    <View key={`${activeTab}-${index}`} style={[UserActiveStyles.card, {backgroundColor: currentTheme.SecondaryBackgroundColor, borderColor: currentTheme.borderColor}]}>
-                        <Text style={[UserActiveStyles.cardTitle, {color: currentTheme.textColor}]}>{item.title}</Text>
-                        <Text style={[UserActiveStyles.cardDescription, {color: currentTheme.secondaryFontColor}]}>{item.description}</Text>
-                        <Text style={UserActiveStyles.cardMeta}>{formatMeta(item)}</Text>
-                    </View>
-                ))}
-            </View>
+            <View style={UserActiveStyles.contentContainer}>{renderActiveTabContent()}</View>
         </View>
-    )
-}
+    );
+};
 
 const UserActiveStyles = StyleSheet.create({
     UserActiveContainer: {
@@ -257,8 +555,112 @@ const UserActiveStyles = StyleSheet.create({
         lineHeight: 20,
         marginBottom: 10,
     },
-    cardMeta: {
-        color: "#8f8f8f",
+    stateBox: {
+        paddingVertical: 32,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    emptyCard: {
+        alignItems: "center",
+    },
+    postHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        marginBottom: 8,
+        gap: 8,
+    },
+    authorGroup: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        minWidth: 0,
+    },
+    authorName: {
+        flexShrink: 1,
+        fontSize: 15,
+        fontWeight: "700",
+    },
+    authorHandle: {
+        fontSize: 13,
+    },
+    timestampText: {
         fontSize: 12,
     },
-})
+    typePill: {
+        paddingHorizontal: 9,
+        paddingVertical: 3,
+        borderRadius: 10,
+        backgroundColor: "rgba(96, 165, 250, 0.14)",
+    },
+    typePillText: {
+        color: "#60a5fa",
+        fontSize: 11,
+        fontWeight: "700",
+        textTransform: "capitalize",
+    },
+    mediaGrid: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: 8,
+        marginBottom: 10,
+    },
+    mediaItem: {
+        borderRadius: 12,
+        borderWidth: 1,
+        overflow: "hidden",
+        position: "relative",
+        backgroundColor: "#111827",
+    },
+    singleMediaItem: {
+        width: "100%",
+        height: 190,
+    },
+    multiMediaItem: {
+        width: "48.5%",
+        height: 130,
+    },
+    mediaImage: {
+        width: "100%",
+        height: "100%",
+    },
+    videoOverlay: {
+        position: "absolute",
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: "rgba(0, 0, 0, 0.28)",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    commentsBox: {
+        borderTopWidth: 1,
+        paddingTop: 8,
+        marginBottom: 8,
+        gap: 4,
+    },
+    commentLine: {
+        fontSize: 12,
+        lineHeight: 17,
+    },
+    analyticsRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        borderTopWidth: 1,
+        paddingTop: 10,
+        marginTop: 2,
+    },
+    metricItem: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        paddingVertical: 2,
+    },
+    metricText: {
+        fontSize: 12,
+        fontWeight: "600",
+    },
+});

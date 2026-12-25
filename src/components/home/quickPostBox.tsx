@@ -5,6 +5,7 @@ import { Image as ExpoImage } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useState, useSyncExternalStore } from "react";
 import {
+    ActivityIndicator,
     Alert,
     Image,
     Pressable,
@@ -19,16 +20,21 @@ const POST_TAGS: HomePostTag[] = ["Update", "Tech", "Design", "Life"];
 const MAX_MEDIA_ITEMS = 4;
 
 export type QuickPostBoxProps = {
+    avatarUrl?: string;
     onPublish: (payload: {
         title: string;
         body: string;
         tag: HomePostTag;
         media?: PostMedia[];
-    }) => void;
+    }) => Promise<void> | void;
     onCancel?: () => void;
 };
 
-export const QuickPostBox = ({ onPublish, onCancel }: QuickPostBoxProps) => {
+export const QuickPostBox = ({
+    avatarUrl,
+    onPublish,
+    onCancel,
+}: QuickPostBoxProps) => {
     const currentTheme = useSyncExternalStore(
         subscribeToTheme,
         getCurrentThemeObject,
@@ -39,9 +45,11 @@ export const QuickPostBox = ({ onPublish, onCancel }: QuickPostBoxProps) => {
     const [selectedTag, setSelectedTag] = useState<HomePostTag>("Update");
     const [media, setMedia] = useState<PostMedia[]>([]);
     const [isPickingMedia, setIsPickingMedia] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const canSubmit =
-        body.trim().length > 0 || title.trim().length > 0 || media.length > 0;
+        !isSubmitting &&
+        (body.trim().length > 0 || title.trim().length > 0 || media.length > 0);
 
     const appendAssets = (assets: ImagePicker.ImagePickerAsset[]) => {
         const mapped: PostMedia[] = assets.map((asset) => ({
@@ -113,22 +121,37 @@ export const QuickPostBox = ({ onPublish, onCancel }: QuickPostBoxProps) => {
         setMedia((prev) => prev.filter((item) => item.uri !== uri));
     };
 
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
         const trimmedBody = body.trim();
         const trimmedTitle = title.trim();
-        if (!trimmedBody && !trimmedTitle && media.length === 0) return;
+        if (isSubmitting || (!trimmedBody && !trimmedTitle && media.length === 0)) {
+            return;
+        }
 
-        onPublish({
-            title: trimmedTitle || (media.length > 0 ? "Shared media" : "Quick update"),
-            body: trimmedBody,
-            tag: selectedTag,
-            media: media.length > 0 ? media : undefined,
-        });
-        setTitle("");
-        setBody("");
-        setSelectedTag("Update");
-        setMedia([]);
+        setIsSubmitting(true);
+        try {
+            await onPublish({
+                title: trimmedTitle || (media.length > 0 ? "Shared media" : "Quick update"),
+                body: trimmedBody,
+                tag: selectedTag,
+                media: media.length > 0 ? media : undefined,
+            });
+            setTitle("");
+            setBody("");
+            setSelectedTag("Update");
+            setMedia([]);
+        } catch (error) {
+            const msg = error instanceof Error ? error.message : "Failed to publish post.";
+            Alert.alert("Post Error", msg);
+        } finally {
+            setIsSubmitting(false);
+        }
     };
+
+    const avatarSource =
+        avatarUrl && avatarUrl.trim().length > 0
+            ? { uri: avatarUrl.trim() }
+            : require("../../../assets/images/profile.png");
 
     return (
         <View
@@ -142,7 +165,7 @@ export const QuickPostBox = ({ onPublish, onCancel }: QuickPostBoxProps) => {
         >
             <View style={styles.topRow}>
                 <Image
-                    source={require("../../../assets/images/profile.png")}
+                    source={avatarSource}
                     style={styles.avatar}
                 />
                 <View style={styles.inputsColumn}>
@@ -275,21 +298,29 @@ export const QuickPostBox = ({ onPublish, onCancel }: QuickPostBoxProps) => {
 
                 <View style={styles.buttonRow}>
                     {onCancel ? (
-                        <Pressable onPress={onCancel} style={styles.cancelButton}>
+                        <Pressable
+                            onPress={onCancel}
+                            disabled={isSubmitting}
+                            style={styles.cancelButton}
+                        >
                             <Text style={[styles.cancelText, { color: currentTheme.secondaryFontColor }]}>
                                 Cancel
                             </Text>
                         </Pressable>
                     ) : null}
                     <Pressable
-                        onPress={handleSubmit}
+                        onPress={() => void handleSubmit()}
                         disabled={!canSubmit}
                         style={[
                             styles.postButton,
                             !canSubmit && styles.postButtonDisabled,
                         ]}
                     >
-                        <Text style={styles.postButtonText}>Post</Text>
+                        {isSubmitting ? (
+                            <ActivityIndicator size="small" color="#ffffff" />
+                        ) : (
+                            <Text style={styles.postButtonText}>Post</Text>
+                        )}
                     </Pressable>
                 </View>
             </View>

@@ -2,7 +2,7 @@
 "use client"
 
 import { LoaderIcon } from "@/icons/mainIcons"
-import { AuthStoarge } from "@/lib/authStorage"
+import { AuthStoarge, persistAuthSession } from "@/lib/authStorage"
 import { LinearGradient } from "expo-linear-gradient"
 import { useRouter } from "expo-router"
 import { useEffect, useState } from "react"
@@ -19,6 +19,7 @@ export const Login = () => {
     const router = useRouter()
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
+    const [errorMessage, setErrorMessage] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
     const [isCheckingAuth, setIsCheckingAuth] = useState(true)
 
@@ -51,12 +52,20 @@ export const Login = () => {
     }
 
     const handleUserLogin = async () => {
+        setErrorMessage(null)
         try {
             setIsLoading(true)
 
             // Check if it's a test user
             if (email === TEST_USER.email && password === TEST_USER.password) {
                 console.log("Test user login detected, using demo token")
+                await AuthStoarge.saveUser(
+                    JSON.stringify({
+                        name: "Test User",
+                        username: "testuser",
+                        email: TEST_USER.email,
+                    })
+                )
                 await AuthStoarge.setAccessToken(TEST_USER.token)
                 setIsLoading(false)
                 router.replace("/accounts/(tabs)/profile")
@@ -66,38 +75,38 @@ export const Login = () => {
             // Regular API call
             const response = await fetch("https://api.aurenith.space/api/v1/checkin_plt", {
                 method: "POST",
+                credentials: "include",
                 body: JSON.stringify({
-                    email: email,
+                    email: email.trim(),
                     password: password,
                 }),
                 headers: {
-                    'Content-Type': 'application/json',
-                    'accept': "application/json"
+                    "Content-Type": "application/json",
+                    accept: "application/json",
                 },
             })
 
             if (!response.ok) {
-                console.error(`API error: ${response.status} ${response.statusText}`)
+                setErrorMessage(`Login failed (${response.status}). Check your credentials.`)
                 setIsLoading(false)
                 return
             }
 
-            const data = await response.json()
-            const user_authentication_token = data.token ?? data.accessToken ?? data.refreshToken ?? data.crsf;
+            const data = (await response.json()) as Record<string, unknown>
+            const hasSession = await persistAuthSession(response, data)
 
-            if (!user_authentication_token) {
-                console.error("No token found in API response")
+            if (!hasSession) {
+                setErrorMessage("Login succeeded but no session token or cookie was returned.")
                 setIsLoading(false)
                 return
             }
 
-            // save the token to the store
-            await AuthStoarge.setAccessToken(user_authentication_token)
             setIsLoading(false)
             // Replace the current route to prevent back navigation
             router.replace("/accounts/(tabs)/profile")
         } catch (error) {
             console.error("Login error:", error)
+            setErrorMessage("Unable to connect to the server.")
             setIsLoading(false)
         }
     }
@@ -143,6 +152,12 @@ export const Login = () => {
                         secureTextEntry
                         editable={!isLoading}
                     />
+
+                    {errorMessage ? (
+                        <View style={styles.errorBox}>
+                            <Text style={styles.errorText}>{errorMessage}</Text>
+                        </View>
+                    ) : null}
 
                     <Pressable
                         style={[styles.primaryButton, isLoading && styles.primaryButtonDisabled]}
@@ -274,5 +289,18 @@ const styles = StyleSheet.create({
     },
     testLinkDisabled: {
         opacity: 0.5,
+    },
+    errorBox: {
+        backgroundColor: "rgba(220, 38, 38, 0.12)",
+        borderWidth: 1,
+        borderColor: "rgba(220, 38, 38, 0.35)",
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+    errorText: {
+        color: "#B91C1C",
+        fontSize: 13,
+        fontWeight: "600",
     },
 })
