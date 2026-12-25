@@ -1,6 +1,5 @@
-import { Text, View } from "react-native";
+import { HomeView } from "@/components/home/homeView";
 
-
-export default function Index() {
-    return <View style={{ justifyContent: "center", alignItems: "center", flex: 1 }}><Text style={{ fontSize: 40 }}>Home</Text></View>
+export default function Home() {
+    return <HomeView />;
 }

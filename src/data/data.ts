@@ -260,3 +260,118 @@ export const getMessagesForChat = (chatKey?: string): ChatMessage[] => {
 export const chats = chatsContents.map((chat) => {
     return { ...chat, date: FormatDate(chat.lastMessageAt || '') }
 });
+
+export type HomeFeedFilter = "All" | "Following" | "Popular" | "Saved";
+
+export type HomePostTag = "Update" | "Tech" | "Design" | "Life";
+
+export type PostMedia = {
+    uri: string;
+    type: "image" | "video";
+    width?: number;
+    height?: number;
+};
+
+export type HomePost = {
+    id: string;
+    authorName: string;
+    authorHandle: string;
+    authorAvatar?: string;
+    title: string;
+    body: string;
+    tag: HomePostTag;
+    media?: PostMedia[];
+    createdAt: string;
+    isFollowing?: boolean;
+    likes: number;
+    reposts: number;
+    comments: number;
+    bookmarks: number;
+    liked?: boolean;
+    reposted?: boolean;
+    bookmarked?: boolean;
+};
+
+export const initialHomePosts: HomePost[] = [
+    {
+        id: "post-1",
+        authorName: "Alex Johnson",
+        authorHandle: "@alexj",
+        authorAvatar: "https://randomuser.me/api/portraits/men/11.jpg",
+        title: "Shipped the new real-time chat renderer",
+        body: "Chronological date grouping and adaptive message bubbles feel super snappy on both light and dark themes now.",
+        tag: "Tech",
+        createdAt: "25m ago",
+        isFollowing: true,
+        likes: 64,
+        reposts: 12,
+        comments: 9,
+        bookmarks: 18,
+        liked: false,
+        reposted: false,
+        bookmarked: true,
+    },
+    {
+        id: "post-2",
+        authorName: "Design Team",
+        authorHandle: "@naviumdesign",
+        authorAvatar: "https://randomuser.me/api/portraits/women/12.jpg",
+        title: "Minimal header pills & spacing polish",
+        body: "Tightened the chat header pill so avatars and names stay balanced without crowding action buttons on smaller screens.",
+        tag: "Design",
+        createdAt: "2h ago",
+        isFollowing: true,
+        likes: 112,
+        reposts: 27,
+        comments: 15,
+        bookmarks: 41,
+        liked: true,
+        reposted: false,
+        bookmarked: false,
+    },
+    {
+        id: "post-3",
+        authorName: "Sarah Parker",
+        authorHandle: "@sarahp",
+        authorAvatar: "https://randomuser.me/api/portraits/women/23.jpg",
+        title: "Coffee & late-night sprint notes",
+        body: "Keeping UI components modular makes iterating on mobile screens twice as fast. Drop your favorite Expo tips below!",
+        tag: "Life",
+        createdAt: "4h ago",
+        isFollowing: true,
+        likes: 48,
+        reposts: 5,
+        comments: 11,
+        bookmarks: 9,
+    },
+    {
+        id: "post-4",
+        authorName: "Developers",
+        authorHandle: "@naviumdevs",
+        authorAvatar: "https://randomuser.me/api/portraits/women/19.jpg",
+        title: "Expo SDK 57 upgrade checklist",
+        body: "React 19, React Native 0.86, and typed routes are running cleanly across the entire client workspace.",
+        tag: "Update",
+        createdAt: "7h ago",
+        isFollowing: false,
+        likes: 145,
+        reposts: 39,
+        comments: 22,
+        bookmarks: 57,
+    },
+    {
+        id: "post-5",
+        authorName: "Michael Lee",
+        authorHandle: "@mlee",
+        authorAvatar: "https://randomuser.me/api/portraits/men/78.jpg",
+        title: "Weekend meetup & coffee run",
+        body: "Anyone around downtown tomorrow morning? Thinking of grabbing espresso before diving into weekend side projects.",
+        tag: "Life",
+        createdAt: "1d ago",
+        isFollowing: false,
+        likes: 33,
+        reposts: 3,
+        comments: 7,
+        bookmarks: 4,
+    },
+];

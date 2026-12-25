@@ -53,7 +53,7 @@ export const Login = () => {
     const handleUserLogin = async () => {
         try {
             setIsLoading(true)
-            
+
             // Check if it's a test user
             if (email === TEST_USER.email && password === TEST_USER.password) {
                 console.log("Test user login detected, using demo token")
@@ -64,7 +64,7 @@ export const Login = () => {
             }
 
             // Regular API call
-            const response = await fetch("http://localhost:3001/api/v1/checkin_plt", {
+            const response = await fetch("https://api.aurenith.space/api/v1/checkin_plt", {
                 method: "POST",
                 body: JSON.stringify({
                     email: email,
@@ -72,16 +72,16 @@ export const Login = () => {
                 }),
                 headers: {
                     'Content-Type': 'application/json',
-                    'accept' : "application/json"
+                    'accept': "application/json"
                 },
             })
-        
+
             if (!response.ok) {
                 console.error(`API error: ${response.status} ${response.statusText}`)
                 setIsLoading(false)
                 return
             }
-        
+
             const data = await response.json()
             const user_authentication_token = data.token ?? data.accessToken ?? data.refreshToken ?? data.crsf;
 
@@ -144,8 +144,8 @@ export const Login = () => {
                         editable={!isLoading}
                     />
 
-                    <Pressable 
-                        style={[styles.primaryButton, isLoading && styles.primaryButtonDisabled]} 
+                    <Pressable
+                        style={[styles.primaryButton, isLoading && styles.primaryButtonDisabled]}
                         onPress={handleUserLogin}
                         disabled={isLoading}
                     >
@@ -154,6 +154,10 @@ export const Login = () => {
                         ) : (
                             <Text style={styles.primaryButtonText}>Log in</Text>
                         )}
+                    </Pressable>
+
+                    <Pressable onPress={() => router.replace("/signup")} disabled={isLoading}>
+                        <Text style={[styles.secondaryLink, isLoading && styles.secondaryLinkDisabled]}>Don&apos;t have an account? Sign up</Text>
                     </Pressable>
 
                     <Pressable onPress={() => router.back()} disabled={isLoading}>

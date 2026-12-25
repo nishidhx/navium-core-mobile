@@ -6,4 +6,5 @@ export const STORAGE_KEYS = {
     REFRESH_TOKEN: "refreshToken",
     USER: "user",
     THEME: "theme",
+    SETTINGS: "appSettings",
 } as const;

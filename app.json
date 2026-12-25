@@ -43,7 +43,15 @@
       ],
       "expo-font",
       "expo-dev-client",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Navium to access your photos and videos to attach them to posts.",
+          "cameraPermission": "Allow Navium to access your camera to capture photos and videos for posts.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
